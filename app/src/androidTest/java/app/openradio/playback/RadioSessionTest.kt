@@ -732,7 +732,10 @@ class RadioSessionTest {
                 )
                 .build()
             try {
-                audioManager.requestAudioFocus(focusRequest)
+                assertEquals(
+                    android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED,
+                    audioManager.requestAudioFocus(focusRequest),
+                )
                 delay(400)
                 // Nipper FM must keep playing during the identify grace window so the recognizer hears audio.
                 assertTrue("Expected radio to stay playing during song-identify grace window", browser.isPlaying)
@@ -2226,9 +2229,15 @@ class RadioSessionTest {
                 }
                 assertNull(browser.mediaMetadata.artworkUri)
                 withTimeout(5_000) {
-                    while (legacy.metadata?.getBitmap(PlatformMediaMetadata.METADATA_KEY_ALBUM_ART) == null ||
-                        legacy.metadata?.getString(PlatformMediaMetadata.METADATA_KEY_ALBUM_ART_URI) != null
-                    ) delay(25)
+                    while (true) {
+                        val metadata = legacy.metadata
+                        val cover = metadata?.getBitmap(PlatformMediaMetadata.METADATA_KEY_ALBUM_ART)
+                        if (metadata != null && cover != null &&
+                            cover.getPixel(cover.width / 2, cover.height / 2) == Color.RED &&
+                            metadata.getString(PlatformMediaMetadata.METADATA_KEY_ALBUM_ART_URI) == null
+                        ) break
+                        delay(25)
+                    }
                 }
 
                 // Stage 3: Talk segment (blank TIT2) clears song and APIC cover.

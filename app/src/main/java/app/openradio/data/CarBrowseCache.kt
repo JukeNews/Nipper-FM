@@ -90,7 +90,22 @@ class CarBrowseCache(
     }
 
     private suspend fun persist(map: Map<String, Entry>) = withContext(Dispatchers.IO) {
-        runCatching { file.writeText(json.encodeToString(Snapshot.serializer(), Snapshot(map))) }
+        // Keep the last complete offline list when storage fills up.
+        runCatching {
+            val text = json.encodeToString(Snapshot.serializer(), Snapshot(map))
+            val temporary = File.createTempFile("car_browse-", ".tmp", file.parentFile)
+            try {
+                temporary.writeText(text)
+                java.nio.file.Files.move(
+                    temporary.toPath(),
+                    file.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                )
+            } finally {
+                temporary.delete()
+            }
+        }
     }
 
     companion object {
